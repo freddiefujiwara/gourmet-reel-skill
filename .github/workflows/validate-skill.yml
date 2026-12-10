@@ -1,0 +1,42 @@
+name: Validate SKILL.md
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Markdown and front matter
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          text = Path('SKILL.md').read_text(encoding='utf-8')
+          lines = text.splitlines()
+          if not lines or lines[0] != '---' or '---' not in lines[1:]:
+              raise SystemExit('SKILL.md must start with a front matter block')
+          end = lines.index('---', 1)
+          fields = {}
+          for line in lines[1:end]:
+              key, sep, value = line.partition(':')
+              if not sep or key in fields:
+                  raise SystemExit('Invalid or duplicate front matter field')
+              fields[key] = value.strip()
+          if fields.get('name') != 'gourmet-reel':
+              raise SystemExit('Expected the gourmet-reel skill name')
+          if not fields.get('description'):
+              raise SystemExit('A description is required')
+          if not any(re.match(r'^# \S', line) for line in lines[end + 1:]):
+              raise SystemExit('A top-level Markdown heading is required')
+          print('SKILL.md passed UTF-8, front matter and heading checks')
+          PY
